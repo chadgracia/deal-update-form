@@ -156,6 +156,21 @@ MAX_SIZE_FIELD    = "custom_label_3064645"
 MIN_TRANSACTION_SIZE = 250000
 SIZE_PER_SHARE_MSG = ("Minimum and Maximum Size are the total dollar amount of the transaction, not the price "
                       "per share. Put the price per share in the price field above.")
+DEADLINE_PAST_MSG = "The deadline can't be in the past. Please pick a new date."
+DEADLINE_PASSED_NOTICE = ("The deadline on this deal has passed. Set a new one, check the terms below and click "
+                          "Confirm / Update, or cancel the deal.")
+
+
+def deadline_is_past(raw) -> bool:
+    """True when a stored/posted deadline is before today everywhere in the US (12h UTC slack,
+    same rule as syndicate-dash's deadline gate). Blank or unreadable = False."""
+    try:
+        d = datetime.strptime(str(raw or "").strip()[:10].replace("/", "-"), "%Y-%m-%d").date()
+    except ValueError:
+        return False
+    return d < (datetime.now(timezone.utc) - timedelta(hours=12)).date()
+
+
 MIN_SIZE_MSG = ("Our minimum transaction size is $250,000 (enter 250000). "
                 "If your transaction is smaller than that, we are not able "
                 "to act on it at this time.")
@@ -1380,6 +1395,8 @@ def render_form(deal: dict, company_rec: dict, unsub_url: str, all_deals: list =
     )
     _dl_raw = parse_cf(cf, DEADLINE_FIELD)
     deadline_val = str(_dl_raw)[:10].replace("/", "-") if _dl_raw not in (None, "") else ""
+    # The deadline as stored (not as just posted) decides the "passed" notice.
+    deadline_passed = sell and deadline_is_past(parse_cf(deal.get("custom_fields") or {}, DEADLINE_FIELD))
 
     # Detect SPV structure
     structure_raw = parse_cf(cf, STRUCTURE_FIELD)
@@ -2149,11 +2166,20 @@ def render_form(deal: dict, company_rec: dict, unsub_url: str, all_deals: list =
         _vis_src = (posted["visibility"] if posted and "visibility" in posted
                     else (deal.get("custom_fields") or {}).get(VISIBILITY_FIELD))
         visibility_html = f'<div class="field">{visibility_radios_html(normalize_visibility(_vis_src), company)}</div>'
+    # Direct sells have no SPV terms block; one that carries a deadline still needs
+    # a way to move it (the SPV block has its own required deadline field).
+    direct_deadline_html = ""
+    if sell and not is_spv and deadline_val:
+        direct_deadline_html = (
+            '<div class="field"><label>Deadline to Commit <span style="color:#b91c1c">*</span></label>'
+            '<input type="date" name="deadline" value="' + html.escape(deadline_val, quote=True) + '" required></div>')
     form_html = f"""
     <h1>{side} Order: {company}</h1>
     <p class="subtitle">Hello{f" {contact_name.split()[0]}" if contact_name else ""}! Please review and update your deal details below.</p>
     {order_type_html}
     {f'<p style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-weight:600;font-size:14px;border-radius:8px;padding:10px 14px;margin:12px 0 0 0;">{form_error} Nothing was saved &mdash; your entries are kept below.</p>' if form_error else ''}
+
+    {f'<p id="deadlinePassed" style="background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:600;font-size:14px;border-radius:8px;padding:10px 14px;margin:12px 0 0 0;">{DEADLINE_PASSED_NOTICE}</p>' if deadline_passed else ''}
 
     {val_html}
 
@@ -2211,7 +2237,7 @@ def render_form(deal: dict, company_rec: dict, unsub_url: str, all_deals: list =
         <input type="text" name="comments" value="{html.escape((posted or {}).get("comments", "").strip(), quote=True)}" placeholder="">
       </div>
 
-      {spv_fields_html}{ref_bottom_html}
+      {spv_fields_html}{direct_deadline_html}{ref_bottom_html}
 
       {visibility_html}
 
@@ -2219,9 +2245,9 @@ def render_form(deal: dict, company_rec: dict, unsub_url: str, all_deals: list =
         <button type="submit" name="submit_action" value="confirm" class="btn-primary">✓ Confirm / Update</button>
         <button type="submit" name="submit_action" value="cancel" class="btn-cancel" formnovalidate>✕ Cancel — Remove Deal</button>
       </div>
-      <div class="btn-row" style="margin-top:12px">
+      {'' if deadline_passed else """<div class="btn-row" style="margin-top:12px">
         <button type="submit" name="submit_action" value="still_active" class="btn-secondary" formnovalidate>Still active — no changes</button>
-      </div>
+      </div>"""}
     </form>
 
     {f'<div class="unsub" style="margin-bottom:6px;"><a href="{new_url}">＋ Add a new buy or sell order</a></div>' if new_url else ''}
@@ -3248,6 +3274,16 @@ def handle_post(body_str: str, qs: dict = None, event: dict = None) -> dict:
                                form_error=size_err, posted=params, structure_override=structure_override)
             resp["statusCode"] = 400
             return resp
+
+    # Deadline check (sell confirm only): never save a date that has already
+    # passed. Rejects before any Pipeline write; entries are kept.
+    if submit_action == "confirm" and sell and deadline_is_past(params.get("deadline", "")):
+        logger.info(f"Deal {deal_id}: past deadline posted; nothing written")
+        unsub_url, new_url = form_links(current_deal)
+        resp = render_form(current_deal, company_rec, unsub_url, load_all_deals(), new_url,
+                           form_error=DEADLINE_PAST_MSG, posted=params, structure_override=structure_override)
+        resp["statusCode"] = 400
+        return resp
 
     # SPV detection (mirrors render_form logic)
     submit_is_spv = False
