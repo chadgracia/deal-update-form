@@ -217,7 +217,7 @@ class QaRoleTextTests(unittest.TestCase):
     def test_deadline_seller_and_none_unchanged(self):
         self.assertEqual(lf.qa_question_text("deadline", answerer_role="seller"), lf.QA_TEXT["deadline"])
         self.assertEqual(lf.qa_question_text("deadline"), lf.QA_TEXT["deadline"])
-        self.assertEqual(lf.QA_TEXT["deadline"], "When is the deadline to commit?")
+        self.assertEqual(lf.QA_TEXT["deadline"], "When is the deadline to wire funds?")
 
     def test_sell_accept_bid_gross_reminder(self):
         line = lf.qa_email_q_line("accept_bid", "10.00", "500,000", True)

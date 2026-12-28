@@ -61,7 +61,7 @@ QA_BUCKET   = "gracia-deal-qa"
 QA_SELF_URL = "https://s5qv2qkmjt2qejliwchvqukseq0wgwff.lambda-url.us-east-1.on.aws/"
 QA_TEXT = {
     "accept_bid":   "Would you accept this bid?",
-    "deadline":     "When is the deadline to commit?",
+    "deadline":     "When is the deadline to wire funds?",
     "class":        "Are these shares common or preferred?",
     "min_max":      "What is the minimum / maximum size?",
     "shares_avail": "How many shares are available to buy?",
@@ -156,6 +156,10 @@ MAX_SIZE_FIELD    = "custom_label_3064645"
 MIN_TRANSACTION_SIZE = 250000
 SIZE_PER_SHARE_MSG = ("Minimum and Maximum Size are the total dollar amount of the transaction, not the price "
                       "per share. Put the price per share in the price field above.")
+DEADLINE_LABEL = "Deadline to Wire"
+DEADLINE_HELP_HTML = ('<div style="font-size:12px;color:#666;margin-top:6px;line-height:1.45">'
+                      "The last day a buyer's money can arrive, not the closing date. "
+                      "Please enter your real deadline.</div>")
 DEADLINE_PAST_MSG = "The deadline can't be in the past. Please pick a new date."
 DEADLINE_PASSED_NOTICE = ("The deadline on this deal has passed. Set a new one, check the terms below and click "
                           "Confirm / Update, or cancel the deal.")
@@ -1639,8 +1643,9 @@ def render_form(deal: dict, company_rec: dict, unsub_url: str, all_deals: list =
                 "</select></div>"
                 + est_val_block +
                 '<div class="field" style="margin-bottom:0">'
-                '<label>Deadline to Commit <span style="color:#b91c1c">*</span></label>'
+                '<label>' + DEADLINE_LABEL + ' <span style="color:#b91c1c">*</span></label>'
                 '<input type="date" name="deadline" value="' + deadline_val + '" required>'
+                + DEADLINE_HELP_HTML +
                 "</div>"
                 '<div class="field" style="margin-bottom:0">'
                 '<label>Data Room? <span style="color:#b91c1c">*</span></label>'
@@ -2171,8 +2176,9 @@ def render_form(deal: dict, company_rec: dict, unsub_url: str, all_deals: list =
     direct_deadline_html = ""
     if sell and not is_spv and deadline_val:
         direct_deadline_html = (
-            '<div class="field"><label>Deadline to Commit <span style="color:#b91c1c">*</span></label>'
-            '<input type="date" name="deadline" value="' + html.escape(deadline_val, quote=True) + '" required></div>')
+            '<div class="field"><label>' + DEADLINE_LABEL + ' <span style="color:#b91c1c">*</span></label>'
+            '<input type="date" name="deadline" value="' + html.escape(deadline_val, quote=True) + '" required>'
+            + DEADLINE_HELP_HTML + '</div>')
     form_html = f"""
     <h1>{side} Order: {company}</h1>
     <p class="subtitle">Hello{f" {contact_name.split()[0]}" if contact_name else ""}! Please review and update your deal details below.</p>

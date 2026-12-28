@@ -22,6 +22,10 @@
 - IAM: needs `s3:GetObject` + `s3:PutObject` on `arn:aws:s3:::full-pipeline-cache/visibility-overrides.json`
   (`s3:ListBucket` on the bucket too, so a missing file reads as NoSuchKey rather than AccessDenied).
 
+## Deadline wording (Chad, Dec 28 2026)
+- The deadline (custom_label_4006402) is the last day a buyer's money can arrive, not the closing date. Shown as `DEADLINE_LABEL` "Deadline to Wire" + `DEADLINE_HELP_HTML`.
+- The form does NOT say past-deadline deals are hidden from buyers: that line is added only when trades, mailers and Compare really hide them.
+
 ## HMAC_SECRET rotation
 - `HMAC_SECRET` (env, no fallback) signs unsubscribe / Q&A answer links and verifies those plus deal and New Order
   tokens (alongside `FORM_HMAC_SECRET`). Empty -> nothing is signed with it and nothing it covers is accepted.
